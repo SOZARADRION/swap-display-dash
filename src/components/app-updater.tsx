@@ -39,6 +39,8 @@ type DownloadProgress = {
 
 const UpdaterContext = createContext<UpdaterContextValue | null>(null);
 
+const SILENT_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
+
 function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
@@ -51,10 +53,20 @@ export function AppUpdaterProvider({ children }: { children: ReactNode }) {
   const [downloadProgress, setDownloadProgress] = useState<DownloadProgress | null>(null);
   const [isInstalling, setIsInstalling] = useState(false);
   const checkInFlight = useRef<Promise<boolean> | null>(null);
+  const lastSilentCheckAt = useRef(0);
+  // Versão adiada com "Depois": a verificação automática não insiste nela.
+  const postponedVersion = useRef<string | null>(null);
 
   const checkForUpdates = useCallback((silent = false): Promise<boolean> => {
     if (!isTauri()) return Promise.resolve(false);
     if (checkInFlight.current) return checkInFlight.current;
+    if (silent) {
+      // O Supabase repete SIGNED_IN ao voltar o foco; sem esse limite, o aviso reabria.
+      if (Date.now() - lastSilentCheckAt.current < SILENT_CHECK_INTERVAL_MS) {
+        return Promise.resolve(false);
+      }
+      lastSilentCheckAt.current = Date.now();
+    }
 
     const checkPromise = (async () => {
       setIsChecking(true);
@@ -62,6 +74,9 @@ export function AppUpdaterProvider({ children }: { children: ReactNode }) {
         const availableUpdate = await check();
         if (!availableUpdate) {
           if (!silent) toast.success("Você está na versão mais recente");
+          return false;
+        }
+        if (silent && availableUpdate.version === postponedVersion.current) {
           return false;
         }
 
@@ -104,6 +119,12 @@ export function AppUpdaterProvider({ children }: { children: ReactNode }) {
 
     return () => subscription.unsubscribe();
   }, [checkForUpdates]);
+
+  const postponeUpdate = () => {
+    postponedVersion.current = update?.version ?? null;
+    setUpdate(null);
+    setDownloadProgress(null);
+  };
 
   const installUpdate = async () => {
     if (!update) return;
@@ -156,10 +177,7 @@ export function AppUpdaterProvider({ children }: { children: ReactNode }) {
       <Dialog
         open={update !== null}
         onOpenChange={(open) => {
-          if (!open && !isInstalling) {
-            setUpdate(null);
-            setDownloadProgress(null);
-          }
+          if (!open && !isInstalling) postponeUpdate();
         }}
       >
         <DialogContent>
@@ -188,10 +206,7 @@ export function AppUpdaterProvider({ children }: { children: ReactNode }) {
               type="button"
               variant="outline"
               disabled={isInstalling}
-              onClick={() => {
-                setUpdate(null);
-                setDownloadProgress(null);
-              }}
+              onClick={postponeUpdate}
             >
               Depois
             </Button>

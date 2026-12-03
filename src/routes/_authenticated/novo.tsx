@@ -32,6 +32,7 @@ function NovoPedidoRoute() {
 
 function NovoPedido() {
   const navigate = useNavigate();
+  const { user } = Route.useRouteContext();
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({
     client_name: "",
@@ -50,18 +51,28 @@ function NovoPedido() {
       return;
     }
     setLoading(true);
-    const { data: userData } = await supabase.auth.getUser();
-    const { error } = await supabase.from("equipment_requests").insert({
-      ...parsed.data,
-      created_by: userData.user!.id,
-    });
-    setLoading(false);
-    if (error) {
-      toast.error(error.message);
-      return;
+    try {
+      // O usuário já foi validado pela rota. Consultar de novo aqui travava o
+      // formulário quando essa consulta falhava.
+      const { error } = await supabase.from("equipment_requests").insert({
+        ...parsed.data,
+        created_by: user.id,
+      });
+      if (error) {
+        toast.error(`Não foi possível registrar o pedido: ${error.message}`);
+        return;
+      }
+      toast.success("Pedido registrado!");
+      void navigate({ to: parsed.data.request_type === "aluguel" ? "/alugueis" : "/" });
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? `Não foi possível registrar o pedido: ${error.message}`
+          : "Não foi possível registrar o pedido. Tente de novo.",
+      );
+    } finally {
+      setLoading(false);
     }
-    toast.success("Pedido registrado!");
-    navigate({ to: "/" });
   };
 
   const handleSignOut = async () => {

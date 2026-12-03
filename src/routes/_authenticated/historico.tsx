@@ -40,15 +40,22 @@ function Historico() {
   const navigate = useNavigate();
   const [rows, setRows] = useState<AuditRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
 
   const load = async () => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("equipment_request_audit" as never)
       .select("*")
       .order("created_at", { ascending: false })
       .limit(500);
-    setRows((data ?? []) as AuditRow[]);
     setLoading(false);
+    // Uma falha não apaga o histórico já exibido.
+    if (error) {
+      setLoadError(true);
+      return;
+    }
+    setRows((data ?? []) as AuditRow[]);
+    setLoadError(false);
   };
 
   useEffect(() => {
@@ -78,6 +85,17 @@ function Historico() {
         </div>
         <h1 className="text-2xl font-bold mb-1">Histórico de alterações</h1>
         <p className="text-sm text-muted-foreground mb-4">Auditoria de mudanças de status e exclusões de pedidos.</p>
+        {loadError && (
+          <div
+            role="alert"
+            className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm"
+          >
+            <span>Não foi possível carregar o histórico. Os registros abaixo podem estar desatualizados.</span>
+            <Button size="sm" variant="outline" onClick={() => void load()}>
+              Tentar de novo
+            </Button>
+          </div>
+        )}
 
         <Card className="p-0 overflow-hidden">
           <Table>
@@ -94,7 +112,7 @@ function Historico() {
               {loading && (
                 <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">Carregando…</TableCell></TableRow>
               )}
-              {!loading && rows.length === 0 && (
+              {!loading && !loadError && rows.length === 0 && (
                 <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">Nenhum registro ainda.</TableCell></TableRow>
               )}
               {rows.map((r) => (
