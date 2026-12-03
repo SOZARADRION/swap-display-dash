@@ -34,11 +34,21 @@ function GerenciarRoute() {
 
 function Gerenciar() {
   const navigate = useNavigate();
-  const [items, setItems] = useState<Request[]>([]);
+  // null: lista ainda não carregada. Uma falha não apaga a lista já exibida.
+  const [items, setItems] = useState<Request[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   const load = async () => {
-    const { data } = await supabase.from("equipment_requests").select("*").order("created_at", { ascending: false });
-    setItems((data ?? []) as Request[]);
+    const { data, error } = await supabase
+      .from("equipment_requests")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (error) {
+      setLoadError(true);
+      return;
+    }
+    setItems(data as Request[]);
+    setLoadError(false);
   };
 
   useEffect(() => {
@@ -81,8 +91,24 @@ function Gerenciar() {
         </div>
         <h1 className="text-2xl font-bold mb-4">Gerenciar pedidos</h1>
         <div className="space-y-3">
-          {items.length === 0 && <p className="text-muted-foreground">Nenhum pedido registrado.</p>}
-          {items.map((r) => (
+          {loadError && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm"
+            >
+              <span>
+                {items === null
+                  ? "Não foi possível carregar os pedidos."
+                  : "Não foi possível atualizar a lista. Ela pode estar desatualizada."}
+              </span>
+              <Button size="sm" variant="outline" onClick={() => void load()}>
+                Tentar de novo
+              </Button>
+            </div>
+          )}
+          {items === null && !loadError && <p className="text-muted-foreground">Carregando...</p>}
+          {items?.length === 0 && <p className="text-muted-foreground">Nenhum pedido registrado.</p>}
+          {items?.map((r) => (
             <Card key={r.id} className="p-4 flex flex-col md:flex-row md:items-center gap-4">
               <div className="flex-1">
                 <div className="flex items-center gap-2 font-semibold flex-wrap">

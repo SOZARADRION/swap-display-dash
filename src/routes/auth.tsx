@@ -26,7 +26,8 @@ function AuthPage() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/novo" });
+      // O monitor serve a todos os papéis; /novo é só para admins.
+      if (data.session) void navigate({ to: "/" });
     });
   }, [navigate]);
 
@@ -46,7 +47,7 @@ function AuthPage() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        navigate({ to: "/novo" });
+        void navigate({ to: "/" });
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro inesperado");
@@ -59,7 +60,7 @@ function AuthPage() {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${window.location.origin}/novo`,
+        redirectTo: `${window.location.origin}/`,
         queryParams: { prompt: "select_account" },
       },
     });
