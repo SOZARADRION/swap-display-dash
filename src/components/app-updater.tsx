@@ -2,6 +2,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { isTauri } from "@tauri-apps/api/core";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
+import { useRouterState } from "@tanstack/react-router";
 import {
   createContext,
   useCallback,
@@ -56,6 +57,14 @@ export function AppUpdaterProvider({ children }: { children: ReactNode }) {
   const lastSilentCheckAt = useRef(0);
   // Versão adiada com "Depois": a verificação automática não insiste nela.
   const postponedVersion = useRef<string | null>(null);
+  // No Modo TV ninguém fecha diálogos: o aviso automático vira um botão no canto.
+  const [showAsBadge, setShowAsBadge] = useState(false);
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const pathnameRef = useRef(pathname);
+
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
 
   const checkForUpdates = useCallback((silent = false): Promise<boolean> => {
     if (!isTauri()) return Promise.resolve(false);
@@ -80,6 +89,7 @@ export function AppUpdaterProvider({ children }: { children: ReactNode }) {
           return false;
         }
 
+        setShowAsBadge(silent && pathnameRef.current === "/tv");
         setUpdate(availableUpdate);
         return true;
       } catch (error) {
@@ -123,6 +133,7 @@ export function AppUpdaterProvider({ children }: { children: ReactNode }) {
   const postponeUpdate = () => {
     postponedVersion.current = update?.version ?? null;
     setUpdate(null);
+    setShowAsBadge(false);
     setDownloadProgress(null);
   };
 
@@ -174,8 +185,19 @@ export function AppUpdaterProvider({ children }: { children: ReactNode }) {
   return (
     <UpdaterContext.Provider value={{ isTauriApp, version, isChecking, checkForUpdates }}>
       {children}
+      {update !== null && showAsBadge && (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          className="fixed bottom-4 left-4 z-50 opacity-80"
+          onClick={() => setShowAsBadge(false)}
+        >
+          Atualização {update.version} disponível
+        </Button>
+      )}
       <Dialog
-        open={update !== null}
+        open={update !== null && !showAsBadge}
         onOpenChange={(open) => {
           if (!open && !isInstalling) postponeUpdate();
         }}

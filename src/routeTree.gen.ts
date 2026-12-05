@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AlugueisRouteImport } from './routes/alugueis'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as TvRouteImport } from './routes/tv'
 import { Route as AuthenticatedGerenciarRouteImport } from './routes/_authenticated/gerenciar'
 import { Route as AuthenticatedHistoricoRouteImport } from './routes/_authenticated/historico'
 import { Route as AuthenticatedMinhaContaRouteImport } from './routes/_authenticated/minha-conta'
@@ -36,6 +37,11 @@ const AlugueisRoute = AlugueisRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TvRoute = TvRouteImport.update({
+  id: '/tv',
+  path: '/tv',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedGerenciarRoute = AuthenticatedGerenciarRouteImport.update({
@@ -68,6 +74,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/alugueis': typeof AlugueisRoute
   '/auth': typeof AuthRoute
+  '/tv': typeof TvRoute
   '/gerenciar': typeof AuthenticatedGerenciarRoute
   '/historico': typeof AuthenticatedHistoricoRoute
   '/minha-conta': typeof AuthenticatedMinhaContaRoute
@@ -78,6 +85,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/alugueis': typeof AlugueisRoute
   '/auth': typeof AuthRoute
+  '/tv': typeof TvRoute
   '/gerenciar': typeof AuthenticatedGerenciarRoute
   '/historico': typeof AuthenticatedHistoricoRoute
   '/minha-conta': typeof AuthenticatedMinhaContaRoute
@@ -90,6 +98,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/alugueis': typeof AlugueisRoute
   '/auth': typeof AuthRoute
+  '/tv': typeof TvRoute
   '/_authenticated/gerenciar': typeof AuthenticatedGerenciarRoute
   '/_authenticated/historico': typeof AuthenticatedHistoricoRoute
   '/_authenticated/minha-conta': typeof AuthenticatedMinhaContaRoute
@@ -102,6 +111,7 @@ export interface FileRouteTypes {
     | '/'
     | '/alugueis'
     | '/auth'
+    | '/tv'
     | '/gerenciar'
     | '/historico'
     | '/minha-conta'
@@ -112,6 +122,7 @@ export interface FileRouteTypes {
     | '/'
     | '/alugueis'
     | '/auth'
+    | '/tv'
     | '/gerenciar'
     | '/historico'
     | '/minha-conta'
@@ -123,6 +134,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/alugueis'
     | '/auth'
+    | '/tv'
     | '/_authenticated/gerenciar'
     | '/_authenticated/historico'
     | '/_authenticated/minha-conta'
@@ -135,6 +147,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AlugueisRoute: typeof AlugueisRoute
   AuthRoute: typeof AuthRoute
+  TvRoute: typeof TvRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -165,6 +178,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tv': {
+      id: '/tv'
+      path: '/tv'
+      fullPath: '/tv'
+      preLoaderRoute: typeof TvRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/gerenciar': {
@@ -229,6 +249,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AlugueisRoute: AlugueisRoute,
   AuthRoute: AuthRoute,
+  TvRoute: TvRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
