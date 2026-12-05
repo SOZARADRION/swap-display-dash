@@ -1,24 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type ComponentType } from "react";
-import { AlertTriangle, Building2, User, Volume2, VolumeX } from "lucide-react";
+import { useState, type ComponentType } from "react";
+import { AlertTriangle, Building2, Monitor, User, Volume2, VolumeX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SignOutButton } from "@/components/sign-out-button";
 import { useAppAccess } from "@/hooks/use-app-access";
-import { supabase } from "@/integrations/supabase/client";
-import type { Enums, Tables } from "@/integrations/supabase/types";
-
-type MonitorRequest = Pick<
-  Tables<"equipment_requests">,
-  | "id"
-  | "client_name"
-  | "client_type"
-  | "contract_manager"
-  | "contract_number"
-  | "equipment"
-  | "status"
-  | "created_at"
->;
+import { useMonitorRequests } from "@/hooks/use-monitor-requests";
+import type { Enums } from "@/integrations/supabase/types";
+import { playBeep } from "@/lib/beep";
 
 export type MonitorColumn = {
   key: Enums<"request_status">;
@@ -36,36 +25,6 @@ type RequestMonitorProps = {
   otherMonitor: { to: "/" | "/alugueis"; label: string };
 };
 
-// Atualização periódica como reserva, caso algum evento do tempo real se perca.
-const REFRESH_INTERVAL_MS = 60_000;
-const RETRY_DELAY_MS = 15_000;
-
-function playBeep(notes: readonly number[]) {
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new AudioCtx();
-    const now = ctx.currentTime;
-    notes.forEach((freq, i) => {
-      const oscillator = ctx.createOscillator();
-      const gain = ctx.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.value = freq;
-      const start = now + i * 0.12;
-      gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(0.25, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.35);
-      oscillator.connect(gain).connect(ctx.destination);
-      oscillator.start(start);
-      oscillator.stop(start + 0.4);
-    });
-    setTimeout(() => void ctx.close(), 900);
-  } catch (error) {
-    console.warn("Audio failed", error);
-  }
-}
-
 function formatTime(date: Date) {
   return date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
@@ -79,18 +38,7 @@ export function RequestMonitor({
   otherMonitor,
 }: RequestMonitorProps) {
   const access = useAppAccess();
-  // null: nenhuma leitura concluída ainda. Assim uma falha não vira "Sem pedidos".
-  const [requests, setRequests] = useState<MonitorRequest[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const [realtimeConnected, setRealtimeConnected] = useState(true);
   const [soundOn, setSoundOn] = useState(true);
-  const soundOnRef = useRef(soundOn);
-  const beepNotesRef = useRef(beepNotes);
-
-  useEffect(() => {
-    soundOnRef.current = soundOn;
-  }, [soundOn]);
 
   const canRead =
     access.isAuthenticated &&
@@ -98,83 +46,14 @@ export function RequestMonitor({
     access.role !== null &&
     !access.isPendingApproval;
 
-  useEffect(() => {
-    if (!canRead) {
-      setRequests(null);
-      setLoadError(null);
-      setLastUpdated(null);
-      return;
-    }
-
-    let active = true;
-    let latestLoad = 0;
-    let knownIds: Set<string> | null = null;
-    let retryTimer: number | undefined;
-
-    const load = async () => {
-      const loadId = ++latestLoad;
-      const { data, error } = await supabase
-        .from("equipment_requests")
-        .select(
-          "id, client_name, client_type, contract_manager, contract_number, equipment, status, created_at",
-        )
-        .eq("request_type", requestType)
-        .order("created_at", { ascending: false });
-
-      // Ignora respostas antigas que chegam depois de uma leitura mais nova.
-      if (!active || loadId !== latestLoad) return;
-      window.clearTimeout(retryTimer);
-
-      if (error) {
-        setLoadError(error.message);
-        retryTimer = window.setTimeout(() => void load(), RETRY_DELAY_MS);
-        return;
-      }
-
-      if (knownIds && soundOnRef.current && data.some((row) => !knownIds?.has(row.id))) {
-        playBeep(beepNotesRef.current);
-      }
-      knownIds = new Set(data.map((row) => row.id));
-      setRequests(data);
-      setLoadError(null);
-      setLastUpdated(new Date());
-    };
-
-    void load();
-
-    const channel = supabase
-      .channel(channelName)
-      .on("postgres_changes", { event: "*", schema: "public", table: "equipment_requests" }, () => {
-        void load();
-      })
-      .subscribe((status) => {
-        if (!active) return;
-        if (status === "SUBSCRIBED") {
-          setRealtimeConnected(true);
-          // Também dispara ao reconectar: recupera o que mudou durante a queda.
-          void load();
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          setRealtimeConnected(false);
-        }
-      });
-
-    const refreshTimer = window.setInterval(() => void load(), REFRESH_INTERVAL_MS);
-    const reloadWhenOnline = () => void load();
-    const reloadWhenVisible = () => {
-      if (document.visibilityState === "visible") void load();
-    };
-    window.addEventListener("online", reloadWhenOnline);
-    document.addEventListener("visibilitychange", reloadWhenVisible);
-
-    return () => {
-      active = false;
-      window.clearTimeout(retryTimer);
-      window.clearInterval(refreshTimer);
-      window.removeEventListener("online", reloadWhenOnline);
-      document.removeEventListener("visibilitychange", reloadWhenVisible);
-      void supabase.removeChannel(channel);
-    };
-  }, [canRead, access.userId, requestType, channelName]);
+  const { requests, loadError, lastUpdated, realtimeConnected } = useMonitorRequests({
+    requestType,
+    channelName,
+    enabled: canRead,
+    userId: access.userId,
+    soundOn,
+    beepNotes,
+  });
 
   const toggleSound = () => {
     const next = !soundOn;
@@ -327,6 +206,14 @@ export function RequestMonitor({
             <Button asChild variant="ghost">
               <Link to={otherMonitor.to}>{otherMonitor.label}</Link>
             </Button>
+            {canRead && (
+              <Button asChild variant="ghost">
+                <Link to="/tv">
+                  <Monitor className="mr-2 h-4 w-4" />
+                  Modo TV
+                </Link>
+              </Button>
+            )}
             {access.isAuthenticated && access.role === "admin" ? (
               <>
                 <Button asChild variant="outline">

@@ -1,6 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { CheckCircle2, Clock, Wrench } from "lucide-react";
 import { RequestMonitor, type MonitorColumn } from "@/components/request-monitor";
+import { shouldAutoOpenTv } from "@/lib/tv-settings";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -30,6 +32,13 @@ const COLUMNS: readonly MonitorColumn[] = [
 const BEEP_NOTES = [880, 1175] as const;
 
 function MonitorTrocas() {
+  const navigate = useNavigate();
+
+  // O PC da TV pode abrir direto no Modo TV ao ligar (ajuste do próprio Modo TV).
+  useEffect(() => {
+    if (shouldAutoOpenTv()) void navigate({ to: "/tv", replace: true });
+  }, [navigate]);
+
   return (
     <RequestMonitor
       requestType="troca"
