@@ -4,13 +4,12 @@
 
 Copie `.env.example` para `.env` e preencha os valores do seu ambiente.
 
-| Variável                        | Destino                    | Finalidade                                        |
-| ------------------------------- | -------------------------- | ------------------------------------------------- |
-| `VITE_SUPABASE_URL`             | Web/desktop                | URL do projeto Supabase                           |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Web/desktop                | Chave publicável do cliente                       |
-| `SUPABASE_URL`                  | Servidor                   | URL usada no contexto de servidor                 |
-| `SUPABASE_PUBLISHABLE_KEY`      | Servidor                   | Chave publicável no contexto de servidor          |
-| `SUPABASE_SERVICE_ROLE_KEY`     | Somente servidor, opcional | Cliente administrativo; nunca incluir em `VITE_*` |
+| Variável                        | Destino     | Finalidade                               |
+| ------------------------------- | ----------- | ---------------------------------------- |
+| `VITE_SUPABASE_URL`             | Web/desktop | URL do projeto Supabase                  |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Web/desktop | Chave publicável do cliente              |
+| `SUPABASE_URL`                  | Servidor    | URL usada no contexto de servidor        |
+| `SUPABASE_PUBLISHABLE_KEY`      | Servidor    | Chave publicável no contexto de servidor |
 
 As variáveis `VITE_*` são incorporadas ao código distribuído. Use a chave publicável, com RLS configurada; não use `service_role` ou `sb_secret_*` nesses campos.
 
