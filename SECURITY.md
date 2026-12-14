@@ -5,7 +5,7 @@
 - Não versione `.env`, chaves administrativas, chaves privadas de assinatura ou senhas.
 - Campos `VITE_*` fazem parte do código entregue ao navegador/desktop.
 - Use apenas a chave publicável do Supabase no cliente e mantenha as políticas RLS ativas.
-- O cliente administrativo pertence exclusivamente a operações confiáveis no servidor.
+- Nunca use a chave `service_role` ou `sb_secret_*` no app: operações privilegiadas ficam em funções do banco.
 
 ## Relatar um problema
 

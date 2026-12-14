@@ -22,9 +22,9 @@ A formatação é verificada separadamente com `npm run format:check`. Há difer
 
 Use um projeto Supabase de desenvolvimento e dados fictícios. Não altere dados reais para verificar o aplicativo.
 
-## Lovable e histórico
+## Histórico
 
-O projeto está conectado ao Lovable. Commits enviados à branch conectada sincronizam com o editor. Não reescreva histórico publicado, não use push forçado e não altere os metadados da integração sem necessidade.
+Trabalhe com commits novos e pull requests para o `main`. Não reescreva histórico publicado nem use push forçado.
 
 ## Licença
 

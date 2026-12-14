@@ -28,12 +28,11 @@ As restrições da interface ajudam a navegação; as políticas e funções do 
 
 - `src/routeTree.gen.ts`: gerado pelo roteador; não editar manualmente.
 - `src/integrations/supabase/types.ts`: tipos do banco; sincronizar quando o esquema mudar.
-- Os clientes Supabase possuem comentários de geração automática; coordenar mudanças com a integração existente.
-- `.lovable/` e `AGENTS.md`: metadados e orientações da integração Lovable; preservar.
+- `src/integrations/supabase/client.ts`: cliente único do app, mantido manualmente.
 - `docs/archive/estrutura-original.txt`: inventário histórico, movido da raiz sem alteração do conteúdo; não descreve necessariamente a versão atual.
 
 ## Limites de execução
 
-O cliente `client.ts` utiliza a chave publicável e a sessão do usuário. O cliente `client.server.ts` usa uma chave administrativa que ignora RLS; deve permanecer em operações confiáveis de servidor. Sua presença no código não significa que a chave deva ser configurada no navegador ou no aplicativo desktop.
+O cliente `client.ts` utiliza a chave publicável e a sessão do usuário. O app não tem cliente administrativo: operações privilegiadas ficam em funções do banco que conferem o papel de quem chama.
 
 O pacote desktop carrega os recursos de `dist/client`. Fluxos que dependam de servidor precisam de uma estratégia própria de hospedagem antes de serem usados no desktop.

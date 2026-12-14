@@ -116,8 +116,6 @@ O [mapa da arquitetura](docs/architecture.md) explica as rotas e os limites entr
 - [Estado das verificações e próximos ajustes](docs/maintenance.md)
 - [Cuidados com configuração e dados](SECURITY.md)
 
-O projeto está conectado ao Lovable. Preserve o histórico publicado e trabalhe com commits novos; não use push forçado para sincronizar mudanças.
-
 ## Autor e uso
 
 Mantido por [Adrion Sozar](https://github.com/SOZARADRION).
