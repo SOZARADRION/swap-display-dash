@@ -227,6 +227,7 @@ function ModoTv() {
     userId: access.userId,
     soundOn: settings.sound,
     beepNotes: BOARDS.troca.beepNotes,
+    concluded: "hoje",
   });
   const alugueis = useMonitorRequests({
     requestType: "aluguel",
@@ -235,6 +236,7 @@ function ModoTv() {
     userId: access.userId,
     soundOn: settings.sound,
     beepNotes: BOARDS.aluguel.beepNotes,
+    concluded: "hoje",
   });
 
   useEffect(() => {
@@ -298,6 +300,7 @@ function ModoTv() {
       );
     }
     if (access.isPendingApproval) {
+      // A tela confere sozinha a cada 30 s: na TV ninguém clica em nada.
       return <TvMessage>Esta conta está aguardando aprovação.</TvMessage>;
     }
     if (data.requests === null) {

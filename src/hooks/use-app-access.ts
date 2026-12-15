@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import type { Enums } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,6 +27,8 @@ const initialAccess: AppAccess = {
 };
 
 const RETRY_DELAY_MS = 15_000;
+// Conta pendente: confere de novo sozinha, para a aprovação aparecer sem recarregar.
+const PENDING_RECHECK_MS = 30_000;
 
 function hasEmailProvider(user: User | null): boolean {
   const providers = user?.app_metadata?.providers;
@@ -37,17 +39,21 @@ function hasEmailProvider(user: User | null): boolean {
 
 export function useAppAccess() {
   const [access, setAccess] = useState(initialAccess);
+  const recheckRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     let active = true;
     let requestId = 0;
     let loadedUserId: string | null | undefined;
+    let currentUser: User | null = null;
     let retryTimer: number | undefined;
 
     const loadAccess = async (user: User | null, force = false) => {
       const userId = user?.id ?? null;
-      // O Supabase repete SIGNED_IN ao voltar o foco para a janela. Para o mesmo
-      // usuário não há o que recarregar, e recarregar fazia o painel piscar.
+      currentUser = user;
+      // O Supabase repete SIGNED_IN ao voltar o foco para a janela. Esse evento não
+      // recarrega a mesma conta; a nova consulta do papel vem do recheck abaixo,
+      // que mantém a tela atual enquanto consulta e por isso não pisca.
       if (!force && userId === loadedUserId) return;
       loadedUserId = userId;
       const currentRequestId = ++requestId;
@@ -89,7 +95,24 @@ export function useAppAccess() {
         hasEmailProvider: hasEmailProvider(user),
         accessError: false,
       });
+
+      if (roleResult.data === null) {
+        retryTimer = window.setTimeout(() => void loadAccess(user, true), PENDING_RECHECK_MS);
+      }
     };
+
+    // Confere o papel de novo sem trocar a tela: a mesma conta mantém o estado
+    // atual até a resposta chegar. Pega aprovações e mudanças de papel feitas
+    // por outra pessoa.
+    const recheck = () => {
+      if (active && currentUser) void loadAccess(currentUser, true);
+    };
+    recheckRef.current = recheck;
+    const recheckWhenVisible = () => {
+      if (document.visibilityState === "visible") recheck();
+    };
+    document.addEventListener("visibilitychange", recheckWhenVisible);
+    window.addEventListener("focus", recheck);
 
     void supabase.auth.getSession().then(({ data }) => {
       void loadAccess(data.session?.user ?? null);
@@ -106,9 +129,13 @@ export function useAppAccess() {
       active = false;
       requestId += 1;
       window.clearTimeout(retryTimer);
+      document.removeEventListener("visibilitychange", recheckWhenVisible);
+      window.removeEventListener("focus", recheck);
+      recheckRef.current = () => undefined;
       subscription.subscription.unsubscribe();
     };
   }, []);
 
-  return access;
+  const recheck = useCallback(() => recheckRef.current(), []);
+  return { ...access, recheck };
 }
