@@ -55,6 +55,7 @@ export type Database = {
           action: string
           actor_email: string | null
           actor_id: string | null
+          changes: Json | null
           created_at: string
           id: string
           new_status: Database["public"]["Enums"]["request_status"] | null
@@ -67,6 +68,7 @@ export type Database = {
           action: string
           actor_email?: string | null
           actor_id?: string | null
+          changes?: Json | null
           created_at?: string
           id?: string
           new_status?: Database["public"]["Enums"]["request_status"] | null
@@ -79,6 +81,7 @@ export type Database = {
           action?: string
           actor_email?: string | null
           actor_id?: string | null
+          changes?: Json | null
           created_at?: string
           id?: string
           new_status?: Database["public"]["Enums"]["request_status"] | null
@@ -128,6 +131,42 @@ export type Database = {
           request_type?: Database["public"]["Enums"]["request_kind"]
           status?: Database["public"]["Enums"]["request_status"]
           updated_at?: string
+        }
+        Relationships: []
+      }
+      user_access_audit: {
+        Row: {
+          action: string
+          actor_email: string | null
+          actor_id: string | null
+          created_at: string
+          id: string
+          new_role: Database["public"]["Enums"]["app_role"] | null
+          old_role: Database["public"]["Enums"]["app_role"] | null
+          target_email: string | null
+          target_user: string
+        }
+        Insert: {
+          action: string
+          actor_email?: string | null
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          new_role?: Database["public"]["Enums"]["app_role"] | null
+          old_role?: Database["public"]["Enums"]["app_role"] | null
+          target_email?: string | null
+          target_user: string
+        }
+        Update: {
+          action?: string
+          actor_email?: string | null
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          new_role?: Database["public"]["Enums"]["app_role"] | null
+          old_role?: Database["public"]["Enums"]["app_role"] | null
+          target_email?: string | null
+          target_user?: string
         }
         Relationships: []
       }
