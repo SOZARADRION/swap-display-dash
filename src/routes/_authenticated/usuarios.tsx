@@ -17,8 +17,22 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import type { Enums } from "@/integrations/supabase/types";
+import type { Enums, Tables } from "@/integrations/supabase/types";
 import { KeyRound } from "lucide-react";
+
+type AccessEvent = Tables<"user_access_audit">;
+
+const ACCESS_LOG_LIMIT = 50;
+
+function describeAccessEvent(event: AccessEvent) {
+  const role = (value: string | null) => value ?? "pendente";
+  if (event.action === "approval") return `Aprovada como ${role(event.new_role)}`;
+  if (event.action === "role_change") {
+    return `Papel: ${role(event.old_role)} → ${role(event.new_role)}`;
+  }
+  if (event.action === "password_reset") return "Senha redefinida";
+  return event.action;
+}
 
 type UserWithRole = {
   id: string;
@@ -68,6 +82,27 @@ function Usuarios() {
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
   const [passwordDialogEmail, setPasswordDialogEmail] = useState<string | null>(null);
+  // null: registro ainda não carregado.
+  const [accessLog, setAccessLog] = useState<AccessEvent[] | null>(null);
+  const [accessLogError, setAccessLogError] = useState(false);
+
+  const loadAccessLog = async () => {
+    const { data, error } = await supabase
+      .from("user_access_audit")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(ACCESS_LOG_LIMIT);
+    if (error) {
+      setAccessLogError(true);
+      return;
+    }
+    setAccessLog(data);
+    setAccessLogError(false);
+  };
+
+  useEffect(() => {
+    void loadAccessLog();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -105,6 +140,7 @@ function Usuarios() {
       ),
     );
     toast.success(`Papel atualizado para ${newRole}`);
+    void loadAccessLog();
   };
 
   const resetPassword = async (targetUser: UserWithRole) => {
@@ -126,6 +162,7 @@ function Usuarios() {
       setPasswordDialogEmail(targetUser.email);
       setPasswordDialogOpen(true);
       toast.success("Senha redefinida");
+      void loadAccessLog();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível redefinir a senha");
     } finally {
@@ -227,6 +264,50 @@ function Usuarios() {
             );
           })}
         </div>
+
+        <section className="mt-8">
+          <h2 className="text-lg font-semibold">Registro de acessos</h2>
+          <p className="mb-3 text-sm text-muted-foreground">
+            Aprovações, mudanças de papel e redefinições de senha. Mostra as{" "}
+            {ACCESS_LOG_LIMIT} mais recentes.
+          </p>
+          {accessLogError && (
+            <div
+              role="alert"
+              className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm"
+            >
+              <span>Não foi possível carregar o registro de acessos.</span>
+              <Button size="sm" variant="outline" onClick={() => void loadAccessLog()}>
+                Tentar de novo
+              </Button>
+            </div>
+          )}
+          {accessLog === null && !accessLogError && (
+            <p className="text-sm text-muted-foreground">Carregando...</p>
+          )}
+          {accessLog?.length === 0 && (
+            <p className="text-sm text-muted-foreground">Nenhum registro ainda.</p>
+          )}
+          {accessLog && accessLog.length > 0 && (
+            <Card className="divide-y p-0">
+              {accessLog.map((event) => (
+                <div
+                  key={event.id}
+                  className="flex flex-col gap-1 px-4 py-3 text-sm sm:flex-row sm:items-center sm:gap-4"
+                >
+                  <span className="whitespace-nowrap text-muted-foreground">
+                    {new Date(event.created_at).toLocaleString("pt-BR")}
+                  </span>
+                  <span className="min-w-0 flex-1 break-all font-medium">
+                    {event.target_email ?? "Conta excluída"}
+                  </span>
+                  <span>{describeAccessEvent(event)}</span>
+                  <span className="text-muted-foreground">por {event.actor_email ?? "—"}</span>
+                </div>
+              ))}
+            </Card>
+          )}
+        </section>
       </div>
     </main>
     <Dialog open={passwordDialogOpen} onOpenChange={closePasswordDialog}>
