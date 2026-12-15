@@ -58,6 +58,12 @@ const FIELD_LABEL: Record<string, string> = {
 };
 
 const HISTORY_LIMIT = 500;
+// Atualização periódica como reserva, caso o tempo real caia ou perca eventos.
+const REFRESH_INTERVAL_MS = 60_000;
+
+function formatTime(date: Date) {
+  return date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
 
 function formatValue(field: string, value: unknown) {
   if (value === null || value === undefined || value === "") return "—";
@@ -87,6 +93,11 @@ function Historico() {
   const [rows, setRows] = useState<AuditRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  // Começa como conectando: só passa a "em tempo real" quando o canal confirma.
+  const [realtime, setRealtime] = useState<"conectando" | "conectado" | "indisponivel">(
+    "conectando",
+  );
   const latestLoad = useRef(0);
 
   const load = async () => {
@@ -105,9 +116,11 @@ function Historico() {
     }
     setRows((data ?? []) as unknown as AuditRow[]);
     setLoadError(false);
+    setLastUpdated(new Date());
   };
 
   useEffect(() => {
+    let active = true;
     void load();
     const channel = supabase
       .channel("equipment_request_audit_feed")
@@ -117,10 +130,30 @@ function Historico() {
         () => void load(),
       )
       .subscribe((status) => {
-        // Também ao reconectar: recupera o que foi registrado durante a queda.
-        if (status === "SUBSCRIBED") void load();
+        if (!active) return;
+        if (status === "SUBSCRIBED") {
+          setRealtime("conectado");
+          // Também ao reconectar: recupera o que foi registrado durante a queda.
+          void load();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          setRealtime("indisponivel");
+        }
       });
+
+    // Reserva: sem tempo real, a tela ainda se atualiza sozinha.
+    const refreshTimer = window.setInterval(() => void load(), REFRESH_INTERVAL_MS);
+    const reloadWhenVisible = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    const reloadWhenOnline = () => void load();
+    document.addEventListener("visibilitychange", reloadWhenVisible);
+    window.addEventListener("online", reloadWhenOnline);
+
     return () => {
+      active = false;
+      window.clearInterval(refreshTimer);
+      document.removeEventListener("visibilitychange", reloadWhenVisible);
+      window.removeEventListener("online", reloadWhenOnline);
       void supabase.removeChannel(channel);
     };
   }, []);
@@ -185,10 +218,32 @@ function Historico() {
           </Button>
         </div>
         <h1 className="text-2xl font-bold mb-1">Histórico de alterações</h1>
-        <p className="text-sm text-muted-foreground mb-4">
-          Criações, mudanças de status, edições e exclusões de pedidos, atualizadas em tempo real.
-          Mostra os {HISTORY_LIMIT} registros mais recentes.
+        <p className="text-sm text-muted-foreground mb-1">
+          Criações, mudanças de status, edições e exclusões de pedidos. Mostra os {HISTORY_LIMIT}{" "}
+          registros mais recentes.
         </p>
+        <p className="text-sm text-muted-foreground mb-4">
+          {realtime === "conectado"
+            ? "Atualizado em tempo real"
+            : realtime === "conectando"
+              ? "Conectando ao tempo real..."
+              : "Tempo real indisponível: atualizando a cada minuto"}
+          {lastUpdated && ` · última leitura às ${formatTime(lastUpdated)}`}
+        </p>
+        {realtime === "indisponivel" && !loadError && (
+          <div
+            role="status"
+            className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm"
+          >
+            <span>
+              Sem conexão em tempo real. Novos registros aparecem na próxima atualização automática,
+              em até 1 minuto.
+            </span>
+            <Button size="sm" variant="outline" onClick={() => void load()}>
+              Atualizar agora
+            </Button>
+          </div>
+        )}
         {loadError && (
           <div
             role="alert"
