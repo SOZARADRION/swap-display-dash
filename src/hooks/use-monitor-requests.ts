@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Enums, Tables } from "@/integrations/supabase/types";
 import { playBeep } from "@/lib/beep";
-import { fetchAllPages } from "@/lib/fetch-all-pages";
+import { afterRowFilter, fetchAllPages, PAGE_SIZE } from "@/lib/fetch-all-pages";
 
 export type MonitorRequest = Pick<
   Tables<"equipment_requests">,
@@ -91,30 +91,35 @@ export function useMonitorRequests({
     let retryTimer: number | undefined;
 
     const loadOpen = () =>
-      fetchAllPages((from, to) =>
-        supabase
+      fetchAllPages<MonitorRequest>((after) => {
+        let query = supabase
           .from("equipment_requests")
           .select(COLUMNS, { count: "exact" })
           .eq("request_type", requestType)
-          .in("status", ["pendente", "em_andamento"])
+          .in("status", ["pendente", "em_andamento"]);
+        if (after) query = query.or(afterRowFilter("created_at", "asc", after));
+        return query
           .order("created_at", { ascending: true })
           .order("id", { ascending: true })
-          .range(from, to),
-      );
+          .limit(PAGE_SIZE);
+      });
 
     const loadConcluded = () => {
       if (concluded === "hoje") {
-        return fetchAllPages((from, to) =>
-          supabase
+        const since = startOfToday();
+        return fetchAllPages<MonitorRequest>((after) => {
+          let query = supabase
             .from("equipment_requests")
             .select(COLUMNS, { count: "exact" })
             .eq("request_type", requestType)
             .eq("status", "concluido")
-            .gte("updated_at", startOfToday())
+            .gte("updated_at", since);
+          if (after) query = query.or(afterRowFilter("updated_at", "desc", after));
+          return query
             .order("updated_at", { ascending: false })
             .order("id", { ascending: true })
-            .range(from, to),
-        );
+            .limit(PAGE_SIZE);
+        });
       }
       return supabase
         .from("equipment_requests")
