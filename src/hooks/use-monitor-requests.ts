@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import type { PostgrestError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { Enums, Tables } from "@/integrations/supabase/types";
 import { playBeep } from "@/lib/beep";
+import { fetchAllPages } from "@/lib/fetch-all-pages";
 
 export type MonitorRequest = Pick<
   Tables<"equipment_requests">,
@@ -41,35 +41,9 @@ type MonitorRequestsOptions = {
 
 const COLUMNS =
   "id, client_name, client_type, contract_manager, contract_number, equipment, status, created_at, updated_at";
-const PAGE_SIZE = 500;
 // Atualização periódica como reserva, caso algum evento do tempo real se perca.
 const REFRESH_INTERVAL_MS = 60_000;
 const RETRY_DELAY_MS = 15_000;
-
-type PageResult = {
-  data: MonitorRequest[] | null;
-  error: PostgrestError | null;
-  count: number | null;
-};
-
-/**
- * Lê todas as páginas de uma consulta. Usa a contagem total, e não o tamanho da
- * página, para saber quando parar: o servidor pode limitar cada página a menos
- * linhas do que o pedido.
- */
-async function fetchAllPages(
-  fetchPage: (from: number, to: number) => PromiseLike<PageResult>,
-): Promise<{ data: MonitorRequest[] | null; error: PostgrestError | null }> {
-  const rows: MonitorRequest[] = [];
-  for (;;) {
-    const { data, error, count } = await fetchPage(rows.length, rows.length + PAGE_SIZE - 1);
-    if (error) return { data: null, error };
-    const page = data ?? [];
-    rows.push(...page);
-    if (page.length === 0 || count === null || rows.length >= count)
-      return { data: rows, error: null };
-  }
-}
 
 function startOfToday() {
   const today = new Date();

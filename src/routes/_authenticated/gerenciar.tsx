@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllPages } from "@/lib/fetch-all-pages";
 import { AccessRestricted } from "@/components/access-restricted";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -37,13 +38,23 @@ function Gerenciar() {
   // null: lista ainda não carregada. Uma falha não apaga a lista já exibida.
   const [items, setItems] = useState<Request[] | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const latestLoad = useRef(0);
 
+  // Lê em páginas: em uma consulta só, o limite de linhas da API esconderia os
+  // pedidos mais antigos sem aviso.
   const load = async () => {
-    const { data, error } = await supabase
-      .from("equipment_requests")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (error) {
+    const loadId = ++latestLoad.current;
+    const { data, error } = await fetchAllPages((from, to) =>
+      supabase
+        .from("equipment_requests")
+        .select("*", { count: "exact" })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
+    // Várias leituras podem estar em andamento: só a mais recente vale.
+    if (loadId !== latestLoad.current) return;
+    if (error || !data) {
       setLoadError(true);
       return;
     }
