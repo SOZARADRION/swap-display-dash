@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SignOutButton } from "@/components/sign-out-button";
 import { useAppAccess } from "@/hooks/use-app-access";
-import { useMonitorRequests } from "@/hooks/use-monitor-requests";
+import { RECENT_CONCLUDED_LIMIT, useMonitorRequests } from "@/hooks/use-monitor-requests";
 import type { Enums } from "@/integrations/supabase/types";
 import { playBeep } from "@/lib/beep";
 
@@ -90,6 +90,12 @@ export function RequestMonitor({
       return (
         <section className="flex min-h-[50vh] flex-col items-center justify-center gap-4 text-center">
           <p className="text-muted-foreground">Sua conta está aguardando aprovação.</p>
+          <p className="text-sm text-muted-foreground">
+            Esta tela confere sozinha a cada 30 segundos.
+          </p>
+          <Button variant="outline" onClick={access.recheck}>
+            Verificar agora
+          </Button>
         </section>
       );
     }
@@ -136,6 +142,11 @@ export function RequestMonitor({
                     {items.length}
                   </Badge>
                 </div>
+                {column.key === "concluido" && items.length >= RECENT_CONCLUDED_LIMIT && (
+                  <p className="-mt-2 mb-3 text-xs text-muted-foreground">
+                    Mostrando os {RECENT_CONCLUDED_LIMIT} mais recentes.
+                  </p>
+                )}
                 <div className="flex flex-col gap-3 overflow-y-auto">
                   {items.length === 0 && (
                     <div className="py-10 text-center text-sm text-muted-foreground">

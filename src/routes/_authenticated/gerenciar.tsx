@@ -60,17 +60,34 @@ function Gerenciar() {
     return () => { supabase.removeChannel(channel); };
   }, []);
 
+  // Sem erro não significa que algo mudou: se outra pessoa excluiu o pedido, ou
+  // se a permissão foi retirada, a operação afeta zero linhas. Por isso cada
+  // operação pede de volta as linhas afetadas e a lista é sempre recarregada.
   const updateStatus = async (id: string, status: Request["status"]) => {
-    const { error } = await supabase.from("equipment_requests").update({ status }).eq("id", id);
-    if (error) toast.error(error.message);
+    const { data, error } = await supabase
+      .from("equipment_requests")
+      .update({ status })
+      .eq("id", id)
+      .select("id");
+    if (error) toast.error(`Não foi possível atualizar o status: ${error.message}`);
+    else if (data.length === 0)
+      toast.error("O pedido não foi alterado: ele não existe mais ou você não tem permissão.");
     else toast.success("Status atualizado");
+    void load();
   };
 
   const remove = async (id: string) => {
     if (!confirm("Excluir este pedido?")) return;
-    const { error } = await supabase.from("equipment_requests").delete().eq("id", id);
-    if (error) toast.error(error.message);
+    const { data, error } = await supabase
+      .from("equipment_requests")
+      .delete()
+      .eq("id", id)
+      .select("id");
+    if (error) toast.error(`Não foi possível excluir o pedido: ${error.message}`);
+    else if (data.length === 0)
+      toast.error("O pedido não foi excluído: ele já não existe ou você não tem permissão.");
     else toast.success("Pedido excluído");
+    void load();
   };
 
   const handleSignOut = async () => {
