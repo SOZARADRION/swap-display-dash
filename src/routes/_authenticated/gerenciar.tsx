@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchAllPages } from "@/lib/fetch-all-pages";
+import { afterRowFilter, fetchAllPages, PAGE_SIZE } from "@/lib/fetch-all-pages";
 import { AccessRestricted } from "@/components/access-restricted";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -44,14 +44,15 @@ function Gerenciar() {
   // pedidos mais antigos sem aviso.
   const load = async () => {
     const loadId = ++latestLoad.current;
-    const { data, error } = await fetchAllPages((from, to) =>
-      supabase
-        .from("equipment_requests")
-        .select("*", { count: "exact" })
+    const { data, error } = await fetchAllPages<Request>((after) => {
+      let query = supabase.from("equipment_requests").select("*", { count: "exact" });
+      if (after) query = query.or(afterRowFilter("created_at", "desc", after));
+      return query
         .order("created_at", { ascending: false })
         .order("id", { ascending: true })
-        .range(from, to),
-    );
+        .limit(PAGE_SIZE)
+        .returns<Request[]>();
+    });
     // Várias leituras podem estar em andamento: só a mais recente vale.
     if (loadId !== latestLoad.current) return;
     if (error || !data) {
