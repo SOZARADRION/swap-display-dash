@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Enums, Tables } from "@/integrations/supabase/types";
 import { playBeep } from "@/lib/beep";
 import { afterRowFilter, fetchAllPages, PAGE_SIZE } from "@/lib/fetch-all-pages";
 
-export type MonitorRequest = Pick<
+/** Quem assumiu o pedido, com o nome cadastrado em Minha conta. */
+export type Assignee = { userId: string; name: string; assignedAt: string };
+
+type RequestColumns = Pick<
   Tables<"equipment_requests">,
   | "id"
   | "client_name"
@@ -16,6 +19,30 @@ export type MonitorRequest = Pick<
   | "created_at"
   | "updated_at"
 >;
+
+type RawRequest = RequestColumns & {
+  request_assignments: {
+    user_id: string;
+    assigned_at: string;
+    user_profiles: { display_name: string } | null;
+  }[];
+};
+
+export type MonitorRequest = RequestColumns & {
+  /** Em ordem de chegada: o primeiro é quem assumiu primeiro. */
+  assignees: Assignee[];
+};
+
+function toMonitorRequest({ request_assignments, ...request }: RawRequest): MonitorRequest {
+  const assignees = request_assignments
+    .map((assignment) => ({
+      userId: assignment.user_id,
+      name: assignment.user_profiles?.display_name ?? "Sem nome",
+      assignedAt: assignment.assigned_at,
+    }))
+    .sort((a, b) => a.assignedAt.localeCompare(b.assignedAt));
+  return { ...request, assignees };
+}
 
 /**
  * Concluídos lidos pelo monitor comum: só os mais recentes. A lista cresce para
@@ -40,7 +67,7 @@ type MonitorRequestsOptions = {
 };
 
 const COLUMNS =
-  "id, client_name, client_type, contract_manager, contract_number, equipment, status, created_at, updated_at";
+  "id, client_name, client_type, contract_manager, contract_number, equipment, status, created_at, updated_at, request_assignments(user_id, assigned_at, user_profiles(display_name))";
 // Atualização periódica como reserva, caso algum evento do tempo real se perca.
 const REFRESH_INTERVAL_MS = 60_000;
 const RETRY_DELAY_MS = 15_000;
@@ -71,6 +98,7 @@ export function useMonitorRequests({
   const [realtimeConnected, setRealtimeConnected] = useState(true);
   const soundOnRef = useRef(soundOn);
   const beepNotesRef = useRef(beepNotes);
+  const reloadRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     soundOnRef.current = soundOn;
@@ -91,7 +119,7 @@ export function useMonitorRequests({
     let retryTimer: number | undefined;
 
     const loadOpen = () =>
-      fetchAllPages<MonitorRequest>((after) => {
+      fetchAllPages<RawRequest>((after) => {
         let query = supabase
           .from("equipment_requests")
           .select(COLUMNS, { count: "exact" })
@@ -107,7 +135,7 @@ export function useMonitorRequests({
     const loadConcluded = () => {
       if (concluded === "hoje") {
         const since = startOfToday();
-        return fetchAllPages<MonitorRequest>((after) => {
+        return fetchAllPages<RawRequest>((after) => {
           let query = supabase
             .from("equipment_requests")
             .select(COLUMNS, { count: "exact" })
@@ -128,7 +156,8 @@ export function useMonitorRequests({
         .eq("status", "concluido")
         .order("updated_at", { ascending: false })
         .order("id", { ascending: true })
-        .limit(RECENT_CONCLUDED_LIMIT);
+        .limit(RECENT_CONCLUDED_LIMIT)
+        .overrideTypes<RawRequest[], { merge: false }>();
     };
 
     const load = async () => {
@@ -157,21 +186,30 @@ export function useMonitorRequests({
       }
       knownOpenIds = new Set(open.data.map((row) => row.id));
 
-      const rows = [...open.data, ...done.data].sort((a, b) =>
-        b.created_at.localeCompare(a.created_at),
-      );
+      const rows = [...open.data, ...done.data]
+        .map(toMonitorRequest)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at));
       setRequests(rows);
       setLoadError(null);
       setLastUpdated(new Date());
     };
 
     void load();
+    reloadRef.current = () => void load();
 
     const channel = supabase
       .channel(channelName)
       .on("postgres_changes", { event: "*", schema: "public", table: "equipment_requests" }, () => {
         void load();
       })
+      // Alguém assumiu ou desistiu: os nomes nos cards mudam.
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "request_assignments" },
+        () => {
+          void load();
+        },
+      )
       .subscribe((status) => {
         if (!active) return;
         if (status === "SUBSCRIBED") {
@@ -193,6 +231,7 @@ export function useMonitorRequests({
 
     return () => {
       active = false;
+      reloadRef.current = () => undefined;
       window.clearTimeout(retryTimer);
       window.clearInterval(refreshTimer);
       window.removeEventListener("online", reloadWhenOnline);
@@ -201,5 +240,8 @@ export function useMonitorRequests({
     };
   }, [enabled, userId, requestType, channelName, concluded]);
 
-  return { requests, loadError, lastUpdated, realtimeConnected };
+  /** Lê de novo na hora, por exemplo logo depois de assumir um pedido. */
+  const reload = useCallback(() => reloadRef.current(), []);
+
+  return { requests, loadError, lastUpdated, realtimeConnected, reload };
 }
