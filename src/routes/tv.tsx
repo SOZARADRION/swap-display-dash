@@ -106,6 +106,14 @@ function formatElapsed(fromIso: string, now: number) {
   return days === 1 ? "há 1 dia" : `há ${days} dias`;
 }
 
+/** Nomes de quem assumiu, abreviados para caber no card: "Ana, Bruno +1". */
+function formatAssignees(request: MonitorRequest) {
+  const names = request.assignees.map((assignee) => assignee.name.split(" ")[0]);
+  return names.length > 2
+    ? `${names.slice(0, 2).join(", ")} +${names.length - 2}`
+    : names.join(", ");
+}
+
 function isSameLocalDay(iso: string, now: number) {
   return new Date(iso).toDateString() === new Date(now).toDateString();
 }
@@ -325,10 +333,13 @@ function ModoTv() {
             items={columns[status]}
             renderMeta={(request) =>
               status === "concluido"
-                ? `às ${formatTime(new Date(request.updated_at))}`
+                ? `às ${formatTime(new Date(request.updated_at))}${request.assignees.length > 0 ? ` · ${formatAssignees(request)}` : ""}`
                 : status === "pendente"
                   ? `aguardando ${formatElapsed(request.created_at, now)}`
-                  : `iniciado ${formatElapsed(request.updated_at, now)}`
+                  : request.assignees.length > 0
+                    ? // Conta do primeiro técnico que assumiu.
+                      `${formatAssignees(request)} · ${formatElapsed(request.assignees[0].assignedAt, now)}`
+                    : `iniciado ${formatElapsed(request.updated_at, now)}`
             }
             showClientNames={settings.showClientNames}
           />
@@ -481,7 +492,7 @@ function TvColumn({
               </span>
               <span className="shrink-0">· #{request.contract_number}</span>
             </div>
-            <div className="text-lg text-muted-foreground">{renderMeta(request)}</div>
+            <div className="truncate text-lg text-muted-foreground">{renderMeta(request)}</div>
           </article>
         ))}
         {overflow && (

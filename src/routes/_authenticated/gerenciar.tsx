@@ -20,6 +20,7 @@ type Request = {
   status: "pendente" | "em_andamento" | "concluido";
   request_type: "troca" | "aluguel";
   created_at: string;
+  request_assignments: { assigned_at: string; user_profiles: { display_name: string } | null }[];
 };
 
 export const Route = createFileRoute("/_authenticated/gerenciar")({
@@ -45,7 +46,7 @@ function Gerenciar() {
   const load = async () => {
     const loadId = ++latestLoad.current;
     const { data, error } = await fetchAllPages<Request>((after) => {
-      let query = supabase.from("equipment_requests").select("*", { count: "exact" });
+      let query = supabase.from("equipment_requests").select("*, request_assignments(assigned_at, user_profiles(display_name))", { count: "exact" });
       if (after) query = query.or(afterRowFilter("created_at", "desc", after));
       return query
         .order("created_at", { ascending: false })
@@ -68,6 +69,7 @@ function Gerenciar() {
     const channel = supabase
       .channel("equipment_requests_manage")
       .on("postgres_changes", { event: "*", schema: "public", table: "equipment_requests" }, () => load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "request_assignments" }, () => load())
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, []);
@@ -150,6 +152,15 @@ function Gerenciar() {
                 <div className="text-sm text-muted-foreground">
                   {r.equipment} • Contrato #{r.contract_number} • {r.contract_manager}
                 </div>
+                {r.request_assignments.length > 0 && (
+                  <div className="text-sm mt-1">
+                    <span className="text-muted-foreground">Com: </span>
+                    {[...r.request_assignments]
+                      .sort((a, b) => a.assigned_at.localeCompare(b.assigned_at))
+                      .map((a) => a.user_profiles?.display_name ?? "Sem nome")
+                      .join(", ")}
+                  </div>
+                )}
                 <div className="text-xs text-muted-foreground mt-1">
                   {new Date(r.created_at).toLocaleString("pt-BR")}
                 </div>

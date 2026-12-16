@@ -19,7 +19,7 @@ type FieldChange = { de: unknown; para: unknown };
 type AuditRow = {
   id: string;
   request_id: string;
-  action: "create" | "status_change" | "edit" | "delete";
+  action: "create" | "status_change" | "edit" | "delete" | "assign" | "unassign";
   old_status: string | null;
   new_status: string | null;
   request_type: "troca" | "aluguel" | null;
@@ -46,6 +46,8 @@ const ACTION_BADGE: Record<
   status_change: { label: "Status", variant: "secondary" },
   edit: { label: "Edição", variant: "outline" },
   delete: { label: "Exclusão", variant: "destructive" },
+  assign: { label: "Assumiu", variant: "secondary" },
+  unassign: { label: "Saiu", variant: "outline" },
 };
 
 const FIELD_LABEL: Record<string, string> = {
@@ -55,6 +57,7 @@ const FIELD_LABEL: Record<string, string> = {
   contract_number: "Contrato",
   equipment: "Equipamento",
   request_type: "Tipo de pedido",
+  tecnico: "Técnico",
 };
 
 const HISTORY_LIMIT = 500;
@@ -168,6 +171,16 @@ function Historico() {
       return (
         <span className="text-muted-foreground">
           Pedido criado como {STATUS_LABEL[r.new_status ?? ""] ?? r.new_status ?? "—"}
+        </span>
+      );
+    }
+    if (r.action === "assign" || r.action === "unassign") {
+      const change = r.changes?.tecnico;
+      const name = formatValue("tecnico", r.action === "assign" ? change?.para : change?.de);
+      return (
+        <span>
+          {r.action === "assign" ? "Assumido por " : "Saiu do pedido: "}
+          <span className="font-medium">{name}</span>
         </span>
       );
     }

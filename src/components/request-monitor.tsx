@@ -3,6 +3,7 @@ import { useState, type ComponentType } from "react";
 import { AlertTriangle, Building2, Monitor, User, Volume2, VolumeX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RequestActions } from "@/components/request-actions";
 import { SignOutButton } from "@/components/sign-out-button";
 import { useAppAccess } from "@/hooks/use-app-access";
 import { RECENT_CONCLUDED_LIMIT, useMonitorRequests } from "@/hooks/use-monitor-requests";
@@ -46,7 +47,7 @@ export function RequestMonitor({
     access.role !== null &&
     !access.isPendingApproval;
 
-  const { requests, loadError, lastUpdated, realtimeConnected } = useMonitorRequests({
+  const { requests, loadError, lastUpdated, realtimeConnected, reload } = useMonitorRequests({
     requestType,
     channelName,
     enabled: canRead,
@@ -54,6 +55,8 @@ export function RequestMonitor({
     soundOn,
     beepNotes,
   });
+
+  const doneLabel = columns.find((column) => column.key === "concluido")?.label ?? "Concluído";
 
   const toggleSound = () => {
     const next = !soundOn;
@@ -180,9 +183,24 @@ export function RequestMonitor({
                           {request.contract_manager}
                         </div>
                       </div>
+                      {request.assignees.length > 0 && (
+                        <div className="mt-2 text-sm">
+                          <span className="text-muted-foreground">Com: </span>
+                          {request.assignees.map((assignee) => assignee.name).join(", ")}
+                        </div>
+                      )}
                       <div className="mt-3 text-xs text-muted-foreground">
                         {new Date(request.created_at).toLocaleString("pt-BR")}
                       </div>
+                      {access.userId && access.role && (
+                        <RequestActions
+                          request={request}
+                          userId={access.userId}
+                          role={access.role}
+                          doneLabel={doneLabel}
+                          onChanged={reload}
+                        />
+                      )}
                     </article>
                   ))}
                 </div>
@@ -242,7 +260,7 @@ export function RequestMonitor({
                 <Link to="/auth">Entrar</Link>
               </Button>
             ) : null}
-            {access.isAuthenticated && access.hasEmailProvider && (
+            {access.isAuthenticated && (
               <Button asChild variant="ghost">
                 <Link to="/minha-conta">Minha conta</Link>
               </Button>

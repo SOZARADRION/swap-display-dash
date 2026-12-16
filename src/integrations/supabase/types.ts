@@ -170,11 +170,82 @@ export type Database = {
         }
         Relationships: []
       }
+      user_profiles: {
+        Row: {
+          display_name: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          display_name: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          display_name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      request_assignments: {
+        Row: {
+          assigned_at: string
+          request_id: string
+          user_id: string
+        }
+        Insert: {
+          assigned_at?: string
+          request_id: string
+          user_id: string
+        }
+        Update: {
+          assigned_at?: string
+          request_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "request_assignments_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "equipment_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "request_assignments_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "user_profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      assume_request: {
+        Args: { target_request: string }
+        Returns: undefined
+      }
+      complete_request: {
+        Args: { target_request: string }
+        Returns: undefined
+      }
+      is_approved: {
+        Args: { _user_id: string }
+        Returns: boolean
+      }
+      leave_request: {
+        Args: { target_request: string }
+        Returns: undefined
+      }
+      set_display_name: {
+        Args: { new_name: string }
+        Returns: undefined
+      }
       list_users_with_roles: {
         Args: Record<PropertyKey, never>
         Returns: {
