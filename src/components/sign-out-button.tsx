@@ -7,7 +7,7 @@ export function SignOutButton() {
   const navigate = useNavigate();
 
   const handleSignOut = async () => {
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error) {
       toast.error(error.message);
       return;
