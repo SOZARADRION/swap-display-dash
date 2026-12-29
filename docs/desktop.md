@@ -39,6 +39,14 @@ Depois do build, o workflow anexa uma cópia com nome fixo, `SwapDisplayDash-Set
 
 Não use esse nome no atualizador, que continua com os arquivos versionados. Um rascunho de release não altera o link: ele só muda quando a release é publicada.
 
+### APK do Android
+
+O workflow não gera o APK. **Anexe `SwapDisplayDash-Android.apk` ao rascunho antes de publicar cada release**; sem ele, o link do Android no README para de funcionar.
+
+1. Compile com `npx tauri android build --apk --target aarch64 armv7` (veja o `google-services.json` em [Configuração local](configuration.md)).
+2. Assine com o `apksigner` e a mesma chave das versões anteriores. Ela fica fora do repositório; com outra chave, o Android recusa a atualização.
+3. Anexe com `gh release upload vX.Y.Z SwapDisplayDash-Android.apk`.
+
 Variáveis do repositório usadas pelo workflow:
 
 - `SUPABASE_URL`
