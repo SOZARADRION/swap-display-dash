@@ -1,5 +1,4 @@
 import { getVersion } from "@tauri-apps/api/app";
-import { isTauri } from "@tauri-apps/api/core";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { useRouterState } from "@tanstack/react-router";
@@ -23,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { supabase } from "@/integrations/supabase/client";
+import { isDesktopApp } from "@/lib/platform";
 import { toast } from "sonner";
 
 type UpdaterContextValue = {
@@ -67,7 +67,7 @@ export function AppUpdaterProvider({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   const checkForUpdates = useCallback((silent = false): Promise<boolean> => {
-    if (!isTauri()) return Promise.resolve(false);
+    if (!isDesktopApp()) return Promise.resolve(false);
     if (checkInFlight.current) return checkInFlight.current;
     if (silent) {
       // O Supabase repete SIGNED_IN ao voltar o foco; sem esse limite, o aviso reabria.
@@ -110,7 +110,7 @@ export function AppUpdaterProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const runningInTauri = isTauri();
+    const runningInTauri = isDesktopApp();
     setIsTauriApp(runningInTauri);
     if (!runningInTauri) return;
 

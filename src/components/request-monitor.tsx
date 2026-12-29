@@ -1,13 +1,15 @@
 import { Link } from "@tanstack/react-router";
-import { useState, type ComponentType } from "react";
-import { AlertTriangle, Building2, Monitor, User, Volume2, VolumeX } from "lucide-react";
+import type { ComponentType } from "react";
+import { AlertTriangle, Building2, Menu, Monitor, User, Volume2, VolumeX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RequestActions } from "@/components/request-actions";
 import { SignOutButton } from "@/components/sign-out-button";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useAppAccess } from "@/hooks/use-app-access";
 import { RECENT_CONCLUDED_LIMIT, useMonitorRequests } from "@/hooks/use-monitor-requests";
 import type { Enums } from "@/integrations/supabase/types";
+import { BEEP_NOTES, setSoundOn, useSoundOn } from "@/lib/alert-sound";
 import { playBeep } from "@/lib/beep";
 
 export type MonitorColumn = {
@@ -22,7 +24,6 @@ type RequestMonitorProps = {
   title: string;
   channelName: string;
   columns: readonly MonitorColumn[];
-  beepNotes: readonly number[];
   otherMonitor: { to: "/" | "/alugueis"; label: string };
 };
 
@@ -35,11 +36,10 @@ export function RequestMonitor({
   title,
   channelName,
   columns,
-  beepNotes,
   otherMonitor,
 }: RequestMonitorProps) {
   const access = useAppAccess();
-  const [soundOn, setSoundOn] = useState(true);
+  const soundOn = useSoundOn();
 
   const canRead =
     access.isAuthenticated &&
@@ -52,8 +52,6 @@ export function RequestMonitor({
     channelName,
     enabled: canRead,
     userId: access.userId,
-    soundOn,
-    beepNotes,
   });
 
   const doneLabel = columns.find((column) => column.key === "concluido")?.label ?? "Concluído";
@@ -61,7 +59,7 @@ export function RequestMonitor({
   const toggleSound = () => {
     const next = !soundOn;
     setSoundOn(next);
-    if (next) playBeep(beepNotes);
+    if (next) playBeep(BEEP_NOTES[requestType]);
   };
 
   const renderBody = () => {
@@ -212,18 +210,58 @@ export function RequestMonitor({
     );
   };
 
+  const menuItems = (
+    <>
+      <Button asChild variant="ghost">
+        <Link to={otherMonitor.to}>{otherMonitor.label}</Link>
+      </Button>
+      {canRead && (
+        <Button asChild variant="ghost">
+          <Link to="/tv">
+            <Monitor className="mr-2 h-4 w-4" />
+            Modo TV
+          </Link>
+        </Button>
+      )}
+      {access.isAuthenticated && access.role === "admin" && (
+        <>
+          <Button asChild variant="outline">
+            <Link to="/novo">Novo pedido</Link>
+          </Button>
+          <Button asChild variant="ghost">
+            <Link to="/gerenciar">Gerenciar</Link>
+          </Button>
+          <Button asChild variant="ghost">
+            <Link to="/historico">Histórico</Link>
+          </Button>
+        </>
+      )}
+      {access.isAuthenticated && (
+        <Button asChild variant="ghost">
+          <Link to="/minha-conta">Minha conta</Link>
+        </Button>
+      )}
+      {access.isAuthenticated && <SignOutButton />}
+      {access.isOwner && (
+        <Button asChild variant="ghost">
+          <Link to="/usuarios">Usuários</Link>
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-4 px-6 py-4">
+        <div className="mx-auto flex max-w-[1800px] items-center justify-between gap-4 px-6 py-4 md:flex-wrap">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+            <h1 className="text-xl font-bold tracking-tight md:text-2xl">{title}</h1>
             <p className="text-sm text-muted-foreground">
               Monitor em tempo real
               {canRead && !realtimeConnected && !loadError && " · reconectando..."}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 md:shrink md:flex-wrap">
             <Button
               variant="ghost"
               size="icon"
@@ -232,45 +270,25 @@ export function RequestMonitor({
             >
               {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
             </Button>
-            <Button asChild variant="ghost">
-              <Link to={otherMonitor.to}>{otherMonitor.label}</Link>
-            </Button>
-            {canRead && (
-              <Button asChild variant="ghost">
-                <Link to="/tv">
-                  <Monitor className="mr-2 h-4 w-4" />
-                  Modo TV
-                </Link>
-              </Button>
-            )}
-            {access.isAuthenticated && access.role === "admin" ? (
-              <>
-                <Button asChild variant="outline">
-                  <Link to="/novo">Novo pedido</Link>
-                </Button>
-                <Button asChild variant="ghost">
-                  <Link to="/gerenciar">Gerenciar</Link>
-                </Button>
-                <Button asChild variant="ghost">
-                  <Link to="/historico">Histórico</Link>
-                </Button>
-              </>
-            ) : !access.isAuthenticated && !access.isLoading ? (
-              <Button asChild>
+            {!access.isAuthenticated && !access.isLoading && (
+              <Button asChild className="hidden md:inline-flex">
                 <Link to="/auth">Entrar</Link>
               </Button>
-            ) : null}
-            {access.isAuthenticated && (
-              <Button asChild variant="ghost">
-                <Link to="/minha-conta">Minha conta</Link>
-              </Button>
             )}
-            {access.isAuthenticated && <SignOutButton />}
-            {access.isOwner && (
-              <Button asChild variant="ghost">
-                <Link to="/usuarios">Usuários</Link>
-              </Button>
-            )}
+            <div className="hidden flex-wrap items-center gap-2 md:flex">{menuItems}</div>
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="md:hidden" aria-label="Abrir menu">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent aria-describedby={undefined} className="overflow-y-auto">
+                <SheetTitle>Menu</SheetTitle>
+                <nav className="mt-4 flex flex-col gap-2 [&>*]:h-11 [&>*]:justify-start">
+                  {menuItems}
+                </nav>
+              </SheetContent>
+            </Sheet>
           </div>
         </div>
       </header>

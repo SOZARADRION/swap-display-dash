@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Enums, Tables } from "@/integrations/supabase/types";
-import { playBeep } from "@/lib/beep";
 import { afterRowFilter, fetchAllPages, PAGE_SIZE } from "@/lib/fetch-all-pages";
 
 /** Quem assumiu o pedido, com o nome cadastrado em Minha conta. */
@@ -57,8 +56,6 @@ type MonitorRequestsOptions = {
   enabled: boolean;
   /** Recarrega e assina de novo quando o usuário muda. */
   userId: string | null;
-  soundOn: boolean;
-  beepNotes: readonly number[];
   /**
    * "recentes": os últimos concluídos (monitor comum).
    * "hoje": todos os concluídos desde a meia-noite (Modo TV).
@@ -87,8 +84,6 @@ export function useMonitorRequests({
   channelName,
   enabled,
   userId,
-  soundOn,
-  beepNotes,
   concluded = "recentes",
 }: MonitorRequestsOptions) {
   // null: nenhuma leitura concluída ainda. Assim uma falha não vira "Sem pedidos".
@@ -96,14 +91,7 @@ export function useMonitorRequests({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [realtimeConnected, setRealtimeConnected] = useState(true);
-  const soundOnRef = useRef(soundOn);
-  const beepNotesRef = useRef(beepNotes);
   const reloadRef = useRef<() => void>(() => undefined);
-
-  useEffect(() => {
-    soundOnRef.current = soundOn;
-    beepNotesRef.current = beepNotes;
-  }, [soundOn, beepNotes]);
 
   useEffect(() => {
     if (!enabled) {
@@ -115,7 +103,6 @@ export function useMonitorRequests({
 
     let active = true;
     let latestLoad = 0;
-    let knownOpenIds: Set<string> | null = null;
     let retryTimer: number | undefined;
 
     const loadOpen = () =>
@@ -174,17 +161,6 @@ export function useMonitorRequests({
         retryTimer = window.setTimeout(() => void load(), RETRY_DELAY_MS);
         return;
       }
-
-      // Pedido novo sempre nasce em aberto: comparar só os abertos evita tocar
-      // o som quando um concluído antigo entra na janela dos mais recentes.
-      if (
-        knownOpenIds &&
-        soundOnRef.current &&
-        open.data.some((row) => row.status === "pendente" && !knownOpenIds?.has(row.id))
-      ) {
-        playBeep(beepNotesRef.current);
-      }
-      knownOpenIds = new Set(open.data.map((row) => row.id));
 
       const rows = [...open.data, ...done.data]
         .map(toMonitorRequest)
