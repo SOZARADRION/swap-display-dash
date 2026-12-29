@@ -4,13 +4,14 @@
 
 **Pedidos de equipamentos organizados. Equipes com mais visibilidade.**
 
-Painel web e aplicativo desktop para acompanhar solicitações de troca e aluguel de equipamentos.
+Painel web e aplicativos de Windows e Android para acompanhar solicitações de troca e aluguel de equipamentos.
 
 [![Baixar para Windows](https://img.shields.io/badge/Baixar_para_Windows-64_bits-047857?style=for-the-badge)](https://github.com/SOZARADRION/swap-display-dash/releases/latest/download/SwapDisplayDash-Setup.exe)
+[![Baixar para Android](https://img.shields.io/badge/Baixar_para_Android-7_ou_mais_novo-3DDC84?style=for-the-badge)](https://github.com/SOZARADRION/swap-display-dash/releases/latest/download/SwapDisplayDash-Android.apk)
 
 [![Versão mais recente](https://img.shields.io/github/v/release/SOZARADRION/swap-display-dash?label=vers%C3%A3o%20mais%20recente)](https://github.com/SOZARADRION/swap-display-dash/releases/latest)
 
-[**DOWNLOADS**](https://github.com/SOZARADRION/swap-display-dash/releases) · [Como instalar](#instalar-no-windows) · [Executar em desenvolvimento](#executar-no-windows) · [Funcionalidades](#funcionalidades) · [Arquitetura](docs/architecture.md) · [Desktop e releases](docs/desktop.md)
+[**DOWNLOADS**](https://github.com/SOZARADRION/swap-display-dash/releases) · [Instalar no Windows](#instalar-no-windows) · [Instalar no Android](#instalar-no-android) · [Executar em desenvolvimento](#executar-no-windows) · [Funcionalidades](#funcionalidades) · [Arquitetura](docs/architecture.md) · [Desktop e releases](docs/desktop.md)
 
 ![React](https://img.shields.io/badge/React-19-087EA4?style=flat-square&logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
@@ -27,6 +28,14 @@ Painel web e aplicativo desktop para acompanhar solicitações de troca e alugue
 3. Se o Windows mostrar um aviso do SmartScreen, confirme que o arquivo veio deste repositório e escolha **Mais informações → Executar assim mesmo**. O instalador ainda não tem certificado de assinatura de código.
 
 Para consultar as notas da versão e outros arquivos, abra a [release mais recente](https://github.com/SOZARADRION/swap-display-dash/releases/latest). Quem já tem o app instalado recebe as novas versões pelo aviso de atualização.
+
+## Instalar no Android
+
+1. No celular, baixe o [app para Android](https://github.com/SOZARADRION/swap-display-dash/releases/latest/download/SwapDisplayDash-Android.apk). Funciona no Android 7 ou mais novo.
+2. Abra o arquivo baixado. Se o Android pedir, permita a instalação pelo navegador: o app não está na Play Store.
+3. Entre com sua conta (e-mail e senha ou Google) e toque em **Permitir** nas notificações, para receber os pedidos novos mesmo com o app fechado.
+
+O app do Android não se atualiza sozinho: para mudar de versão, baixe o arquivo de novo e instale por cima, sem desinstalar.
 
 ## O projeto
 
