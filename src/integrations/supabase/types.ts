@@ -242,6 +242,10 @@ export type Database = {
         Args: { target_request: string }
         Returns: undefined
       }
+      register_push_device: {
+        Args: { device_id: string }
+        Returns: undefined
+      }
       set_display_name: {
         Args: { new_name: string }
         Returns: undefined

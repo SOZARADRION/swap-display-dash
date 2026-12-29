@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# Chamado pela página; o build final não enxerga esse uso.
+-keepclassmembers class com.minhaempresa.swapdisplaydash.PushBridge {
+  @android.webkit.JavascriptInterface <methods>;
+}
