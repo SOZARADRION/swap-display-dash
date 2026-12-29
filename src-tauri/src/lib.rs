@@ -7,6 +7,9 @@ pub fn run() {
     .plugin(tauri_plugin_process::init())
     .plugin(tauri_plugin_updater::Builder::new().build());
 
+  #[cfg(mobile)]
+  let builder = builder.plugin(tauri_plugin_notification::init());
+
   builder
     .setup(|app| {
       if cfg!(debug_assertions) {

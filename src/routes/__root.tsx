@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
+import { NewRequestAlerts } from "@/components/new-request-alerts";
 import { AppUpdaterProvider } from "@/components/app-updater";
 
 import appCss from "../styles.css?url";
@@ -125,6 +126,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AppUpdaterProvider>
         <Outlet />
+        <NewRequestAlerts />
         <Toaster />
       </AppUpdaterProvider>
     </QueryClientProvider>

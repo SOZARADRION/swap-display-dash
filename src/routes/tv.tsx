@@ -54,14 +54,12 @@ const BOARDS: Record<
   RequestKind,
   {
     title: string;
-    beepNotes: readonly number[];
     channelName: string;
     columns: Record<Status, { label: string; icon: ComponentType<{ className?: string }> }>;
   }
 > = {
   troca: {
     title: "Trocas",
-    beepNotes: [880, 1175],
     channelName: "equipment_requests_tv_trocas",
     columns: {
       pendente: { label: "Pendente", icon: Clock },
@@ -71,7 +69,6 @@ const BOARDS: Record<
   },
   aluguel: {
     title: "Aluguéis",
-    beepNotes: [740, 988],
     channelName: "equipment_requests_tv_alugueis",
     columns: {
       pendente: { label: "Pendente", icon: Clock },
@@ -233,8 +230,6 @@ function ModoTv() {
     channelName: BOARDS.troca.channelName,
     enabled: canRead,
     userId: access.userId,
-    soundOn: settings.sound,
-    beepNotes: BOARDS.troca.beepNotes,
     concluded: "hoje",
   });
   const alugueis = useMonitorRequests({
@@ -242,8 +237,6 @@ function ModoTv() {
     channelName: BOARDS.aluguel.channelName,
     enabled: canRead,
     userId: access.userId,
-    soundOn: settings.sound,
-    beepNotes: BOARDS.aluguel.beepNotes,
     concluded: "hoje",
   });
 

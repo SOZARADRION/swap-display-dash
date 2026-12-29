@@ -28,9 +28,6 @@ const COLUMNS: readonly MonitorColumn[] = [
   { key: "concluido", label: "Concluído", icon: CheckCircle2, color: "text-emerald-500" },
 ];
 
-// A5 e D6: "ding" dos pedidos de troca.
-const BEEP_NOTES = [880, 1175] as const;
-
 function MonitorTrocas() {
   const navigate = useNavigate();
 
@@ -45,7 +42,6 @@ function MonitorTrocas() {
       title="Pedidos de Troca de Equipamentos"
       channelName="equipment_requests_monitor"
       columns={COLUMNS}
-      beepNotes={BEEP_NOTES}
       otherMonitor={{ to: "/alugueis", label: "Aluguéis" }}
     />
   );

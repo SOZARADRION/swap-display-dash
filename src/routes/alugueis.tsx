@@ -26,9 +26,6 @@ const COLUMNS: readonly MonitorColumn[] = [
   { key: "concluido", label: "Entregue", icon: CheckCircle2, color: "text-emerald-500" },
 ];
 
-// Tom mais grave que o das trocas, para diferenciar os avisos.
-const BEEP_NOTES = [740, 988] as const;
-
 function MonitorAlugueis() {
   return (
     <RequestMonitor
@@ -36,7 +33,6 @@ function MonitorAlugueis() {
       title="Envio de Equipamentos para Aluguel"
       channelName="equipment_requests_alugueis_monitor"
       columns={COLUMNS}
-      beepNotes={BEEP_NOTES}
       otherMonitor={{ to: "/", label: "Trocas" }}
     />
   );
