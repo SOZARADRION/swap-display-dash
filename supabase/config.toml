@@ -1,1 +1,4 @@
 project_id = "obvxltlhyyhtopxxwbdk"
+
+[functions.notify-new-requests]
+verify_jwt = false

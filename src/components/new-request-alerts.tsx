@@ -7,6 +7,7 @@ import { BEEP_NOTES, isAlertSoundOn, isTvScreen } from "@/lib/alert-sound";
 import { playBeep } from "@/lib/beep";
 import { afterRowFilter, fetchAllPages, PAGE_SIZE } from "@/lib/fetch-all-pages";
 import { notifyPhone, prepareNotifications } from "@/lib/notify";
+import { registerPush, unregisterPush } from "@/lib/push";
 
 type OpenRequest = Pick<
   Tables<"equipment_requests">,
@@ -33,10 +34,15 @@ async function announce(rows: OpenRequest[]) {
   if (soundOn && notes.length > 0) playBeep(notes);
 }
 
-/** Avisa de trocas e aluguéis novos em qualquer tela, enquanto o app estiver aberto. */
+/** Avisa de pedidos novos em qualquer tela com o app aberto e liga o Firebase para o resto. */
 export function NewRequestAlerts() {
-  const { userId, role } = useAppAccess();
+  const { isLoading, isAuthenticated, userId, role } = useAppAccess();
   const canRead = role !== null;
+
+  // Vale para qualquer saída da conta: sem login, este celular deixa de receber avisos.
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) unregisterPush();
+  }, [isLoading, isAuthenticated]);
 
   useEffect(() => {
     if (!canRead || !userId) return;
@@ -44,6 +50,13 @@ export function NewRequestAlerts() {
     let active = true;
     let latestLoad = 0;
     let knownIds: Set<string> | null = null;
+    let pushOn = false;
+    // Com o app escondido, quem avisa é o Firebase; a primeira leitura da volta não repete.
+    let coveredByPush = document.hidden;
+
+    const setUpPush = async () => {
+      if (!pushOn && (await prepareNotifications())) pushOn = await registerPush();
+    };
 
     const load = async () => {
       const loadId = ++latestLoad;
@@ -66,12 +79,14 @@ export function NewRequestAlerts() {
       // Quem desiste devolve o pedido para pendente; como já era conhecido, não avisa.
       const known = knownIds;
       knownIds = new Set(data.map((row) => row.id));
-      if (!known) return;
+      const alreadyNotified = pushOn && coveredByPush;
+      if (!document.hidden) coveredByPush = false;
+      if (!known || alreadyNotified) return;
       const newRows = data.filter((row) => row.status === "pendente" && !known.has(row.id));
       if (newRows.length > 0) void announce(newRows);
     };
 
-    void prepareNotifications();
+    void setUpPush();
     void load();
 
     const channel = supabase
@@ -85,15 +100,22 @@ export function NewRequestAlerts() {
       });
 
     const refreshTimer = window.setInterval(() => void load(), REFRESH_INTERVAL_MS);
-    const reload = () => void load();
-    window.addEventListener("online", reload);
-    document.addEventListener("visibilitychange", reload);
+    const handleOnline = () => {
+      void setUpPush();
+      void load();
+    };
+    const handleVisibility = () => {
+      if (document.hidden) coveredByPush = true;
+      void load();
+    };
+    window.addEventListener("online", handleOnline);
+    document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
       active = false;
       window.clearInterval(refreshTimer);
-      window.removeEventListener("online", reload);
-      document.removeEventListener("visibilitychange", reload);
+      window.removeEventListener("online", handleOnline);
+      document.removeEventListener("visibilitychange", handleVisibility);
       void supabase.removeChannel(channel);
     };
   }, [canRead, userId]);

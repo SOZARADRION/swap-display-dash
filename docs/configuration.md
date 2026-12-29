@@ -56,6 +56,14 @@ A conta passa a ser `admin` e dona, e a tela **Usuários** aparece para ela. Se 
 
 As migrações alteram permissões e estruturas do banco. A revisão deste repositório não aplica mudanças em um banco remoto nem cria usuários de produção.
 
+## Avisos no celular (Firebase)
+
+Pedido novo entra na fila `push_queue`, o banco chama a função `notify-new-requests` e ela envia o aviso pelo Firebase, mesmo com o app Android fechado.
+
+- Segredo no Supabase: `FIREBASE_SERVICE_ACCOUNT`, com o JSON inteiro da conta de serviço do projeto `swap-display-dash`. Nunca coloque essa chave no repositório.
+- Publicar a função: `npx supabase functions deploy notify-new-requests --project-ref obvxltlhyyhtopxxwbdk --use-api`.
+- Compilar o Android: baixe o `google-services.json` no console do Firebase para `src-tauri/gen/android/app/`. Ele fica fora do Git.
+
 ## Diagnóstico
 
 | Sintoma                          | Conferir                                                                      |
